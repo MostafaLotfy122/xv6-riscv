@@ -101,6 +101,19 @@ extern uint64 sys_unlink(void);
 extern uint64 sys_link(void);
 extern uint64 sys_mkdir(void);
 extern uint64 sys_close(void);
+extern uint64 sys_kbdint(void);
+extern uint64 sys_countsyscall(void);
+extern uint64 sys_getppid(void);
+extern uint64 sys_getptable(void);
+extern uint64 sys_gettime(void);
+extern uint64 sys_rand(void);
+extern uint64 sys_shutdown(void);
+extern uint64 sys_setfcfs(void);
+extern uint64 sys_setpriority(void);
+extern uint64 sys_setrr(void);
+extern uint64 sys_getscheduler(void);
+extern uint64 sys_getmetrics(void);
+
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -126,22 +139,42 @@ static uint64 (*syscalls[])(void) = {
 [SYS_link]    sys_link,
 [SYS_mkdir]   sys_mkdir,
 [SYS_close]   sys_close,
+[SYS_kbdint]  sys_kbdint,
+[SYS_countsyscall] sys_countsyscall,
+[SYS_getppid] sys_getppid,
+[SYS_getptable] sys_getptable,
+[SYS_gettime] sys_gettime,
+[SYS_rand] sys_rand,
+[SYS_shutdown] sys_shutdown,
+[SYS_setfcfs] sys_setfcfs,
+[SYS_setpriority] sys_setpriority,
+[SYS_setrr] sys_setrr,
+[SYS_getscheduler] sys_getscheduler,
+[SYS_getmetrics] sys_getmetrics,
 };
+
+
+int syscall_count = 0; // starts at 0 when the OS start.
+// Each time a system call happens, this value increases.
 
 void
 syscall(void)
 {
   int num;
-  struct proc *p = myproc();
+  struct proc *p = myproc(); //p is current running process. Needed because the process stores (registers).
 
-  num = p->trapframe->a7;
-  if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {
-    // Use num to lookup the system call function for num, call it,
-    // and store its return value in p->trapframe->a0
-    p->trapframe->a0 = syscalls[num]();
-  } else {
+  num = p->trapframe->a7; //a7 is the register where system call numbers are stored
+  //So num tells us which system call the program requested.
+
+  if(num > 0 && num < NELEM(syscalls) && syscalls[num]) {//Check if the syscall number is valid.
+    // Increment the system call counter
+    syscall_count++;
+
+    p->trapframe->a0 = syscalls[num](); //Calls actual kernel function.
+    // Saves its return value into register a0
+  } else {//If the syscall number is invalid
     printf("%d %s: unknown sys call %d\n",
-            p->pid, p->name, num);
-    p->trapframe->a0 = -1;
+            p->pid, p->name, num);//Print an error message
+    p->trapframe->a0 = -1;//Return -1 to the program
   }
 }

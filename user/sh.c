@@ -54,6 +54,111 @@ void panic(char*);
 struct cmd *parsecmd(char*);
 void runcmd(struct cmd*) __attribute__((noreturn));
 
+int
+rand_cmd(char **args)
+{
+  if(args[1] == 0) {
+    printf("%d\n", xv6_rand());  // Print one random number
+    return 0;
+  } else if(strcmp(args[1], "test") == 0) {
+    printf("10 random numbers:\n");
+    for(int i = 0; i < 10; i++) printf("%d ", xv6_rand());  // Prints 10 pseudo-random numbers in a row
+    printf("\n5 dice rolls: ");
+    for(int i = 0; i < 5; i++) printf("%d ", (xv6_rand() % 6) + 1);  //Then prints 5 dice rolls, using % 6 + 1 to map numbers to 1–6
+    printf("\n");
+  } else if(strcmp(args[1], "dice") == 0) {//"rand dice" optionally takes a number of dice to roll
+    int count = args[2] ? atoi(args[2]) : 2;//If user gives a number use it.. else Default = 2 dice
+    if(count < 1) count = 1;
+    if(count > 10) count = 10;
+    for(int i = 0; i < count; i++)
+      printf("Dice %d: %d\n", i+1, (xv6_rand() % 6) + 1);  //Uses modulo to get a number 1–6
+  } else if(strcmp(args[1], "coin") == 0) {//"rand coin" optionally takes a number of coin flips
+    int count = args[2] ? atoi(args[2]) : 1;//Default = 1 flip
+    if(count < 1) count = 1;
+    if(count > 10) count = 10;
+    for(int i = 0; i < count; i++)
+      printf("Coin %d: %s\n", i+1, (xv6_rand() % 2) ? "Tails" : "Heads");  //% 2 maps numbers to 0 or 1 → "Heads" or "Tails"
+  } else {
+    printf("Usage: rand [test|dice|coin]\n");
+  }
+  return 0;
+}
+
+int
+datetime_cmd(char **args)
+{
+  struct rtcdate rtc;
+
+  if(gettime(&rtc) == 0) {
+    if(args[1] == 0) {
+      // No arguments - show full date and time
+      printf("Current date and time:\n");
+      printf("Date: %d-%d-%d\n", rtc.year, rtc.month, rtc.day);
+      printf("Time: %d:%d:%d\n", rtc.hour, rtc.minute, rtc.second);
+    } else if(strcmp(args[1], "date") == 0) {
+      // datetime date - show only date
+      printf("%d-%d-%d\n", rtc.year, rtc.month, rtc.day);
+    } else if(strcmp(args[1], "time") == 0) {
+      // datetime time - show only time
+      printf("%d:%d:%d\n", rtc.hour, rtc.minute, rtc.second);
+    } else if(strcmp(args[1], "full") == 0) {
+      // datetime full - detailed format
+      printf("Year: %d\n", rtc.year);
+      printf("Month: %d\n", rtc.month);
+      printf("Day: %d\n", rtc.day);
+      printf("Hour: %d\n", rtc.hour);
+      printf("Minute: %d\n", rtc.minute);
+      printf("Second: %d\n", rtc.second);
+    } else {
+      printf("Usage: datetime [date|time|full]\n");
+      printf("  datetime       - show date and time\n");
+      printf("  datetime date  - show only date\n");
+      printf("  datetime time  - show only time\n");
+      printf("  datetime full  - show detailed format\n");
+    }
+  } else {
+    printf("Failed to get time\n");
+  }
+
+  return 0;
+}
+
+int
+uptime_cmd(char **args)
+{
+  uint uptime_ticks = uptime();//Get the total number of ticks since boot
+  uint seconds = uptime_ticks / 100;  // 100 ticks = 1 second
+  //Convert seconds → minutes → hours
+  uint minutes = seconds / 60;
+  uint hours = minutes / 60;
+
+  printf("System uptime:\n");
+  printf("Ticks: %d\n", uptime_ticks);
+  printf("Time: %d hours, %d minutes, %d seconds\n",
+         hours, minutes % 60, seconds % 60);
+
+  return 0;
+}
+
+int
+shutdown_cmd(char **args)
+{//Prints a confirmation message asking the user.
+  printf("Are you sure you want to shutdown the system? (y/n): ");
+  char response[10];
+  gets(response, sizeof(response));
+//Reads input into a response buffer.
+  if(response[0] == 'y' || response[0] == 'Y') {
+    printf("Shutting down...\n");
+    shutdown();
+  } else {
+    printf("Shutdown cancelled.\n");
+  }
+
+  return 0;
+}
+
+
+
 // Execute cmd.  Never returns.
 void
 runcmd(struct cmd *cmd)
@@ -76,6 +181,29 @@ runcmd(struct cmd *cmd)
     ecmd = (struct execcmd*)cmd;
     if(ecmd->argv[0] == 0)
       exit(1);
+
+    // Handle built-in commands
+    if(strcmp(ecmd->argv[0], "rand") == 0) {//if user typed rand
+      rand_cmd(ecmd->argv);//Calls rand_cmd to execute the random number command
+      exit(0);
+    }
+
+    if(strcmp(ecmd->argv[0], "datetime") == 0) {
+      datetime_cmd(ecmd->argv);//Calls datetime_cmd to print current date and time
+      exit(0);
+    }
+
+    if(strcmp(ecmd->argv[0], "uptime") == 0) {
+      uptime_cmd(ecmd->argv);//Calls uptime_cmd to print system uptime
+      exit(0);
+    }
+
+    // Add shutdown command
+    if(strcmp(ecmd->argv[0], "shutdown") == 0) {
+      shutdown_cmd(ecmd->argv);//Calls shutdown_cmd to halt the system
+      exit(0);
+    }
+
     exec(ecmd->argv[0], ecmd->argv);
     fprintf(2, "exec %s failed\n", ecmd->argv[0]);
     break;

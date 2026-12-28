@@ -20,3 +20,16 @@
 #define SYS_link   19
 #define SYS_mkdir  20
 #define SYS_close  21
+#define SYS_kbdint 22
+#define SYS_countsyscall 23
+#define SYS_getppid 24
+#define SYS_getptable 25
+#define SYS_gettime 26
+#define SYS_rand 27
+#define SYS_shutdown 28
+// part 3
+#define SYS_setfcfs     29
+#define SYS_setpriority 30
+#define SYS_setrr       31
+#define SYS_getscheduler 32
+#define SYS_getmetrics  33

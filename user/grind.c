@@ -42,7 +42,7 @@ do_rand(unsigned long *ctx)
 unsigned long rand_next = 1;
 
 int
-rand(void)
+grind_rand(void)
 {
     return (do_rand(&rand_next));
 }
@@ -61,12 +61,12 @@ go(int which_child)
     exit(1);
   }
   chdir("/");
-  
+
   while(1){
     iters++;
     if((iters % 500) == 0)
       write(1, which_child?"B":"A", 1);
-    int what = rand() % 23;
+    int what = grind_rand() % 23;
     if(what == 1){
       close(open("grindir/../a", O_CREATE|O_RDWR));
     } else if(what == 2){
@@ -298,14 +298,14 @@ iter()
 {
   unlink("a");
   unlink("b");
-  
+
   int pid1 = fork();
   if(pid1 < 0){
     printf("grind: fork failed\n");
     exit(1);
   }
   if(pid1 == 0){
-    rand_next ^= 31;
+    rand_next = grind_rand() ^ 31;
     go(0);
     exit(0);
   }
@@ -316,7 +316,7 @@ iter()
     exit(1);
   }
   if(pid2 == 0){
-    rand_next ^= 7177;
+    rand_next = grind_rand() ^ 7177;
     go(1);
     exit(0);
   }
@@ -346,6 +346,6 @@ main()
       wait(0);
     }
     sleep(20);
-    rand_next += 1;
+    rand_next = grind_rand() + 1;
   }
 }

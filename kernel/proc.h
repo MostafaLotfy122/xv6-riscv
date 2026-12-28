@@ -104,4 +104,33 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
+  uint creation_time;          // KEEP THIS ONE (already exists)
+  uint run_time;               // Already exists
+
+  // part 3
+  int priority;                // For priority scheduling, Smaller number = higher priority
+  uint waiting_time;           // For calculating metrics, How long a process waits in the ready queue
+  uint first_run_time;         // Stores first execution time
+  uint last_aged;              // Time of last priority adjustment
+
+  // REMOVE THESE DUPLICATES:
+  // uint creation_time;      // DELETE THIS - DUPLICATE!
+  // uint turnaround_time;    // Not needed for basic requirements
+  // uint response_time;      // Not needed for basic requirements
+  // uint completion_time;    // Not needed for basic requirements
 };
+
+//getptable
+struct proc_info {
+  int pid;
+  int ppid;
+  int state;
+  char name[16];
+  uint64 sz;
+};
+//part 3
+extern int sched_type;//Selects current scheduler, Global variable controlling policy
+   //0 = Round Robin
+   //1 = FCFS
+   //2 = Priority

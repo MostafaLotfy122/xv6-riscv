@@ -5,6 +5,11 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "defs.h"
+// schedular constants to set the scheduling mode
+#define SCHED_ROUND_ROBIN 0
+#define SCHED_FCFS        1
+
+extern int sched_mode;  // Declare global scheduler mode
 
 struct cpu cpus[NCPU];
 
@@ -17,7 +22,8 @@ struct spinlock pid_lock;
 
 extern void forkret(void);
 static void freeproc(struct proc *p);
-
+//part 3
+int sched_type=0; //controls which scheduler is active, 0 means start with Round Robin
 extern char trampoline[]; // trampoline.S
 
 // helps ensure that wakeups of wait()ing
@@ -33,7 +39,7 @@ void
 proc_mapstacks(pagetable_t kpgtbl)
 {
   struct proc *p;
-  
+
   for(p = proc; p < &proc[NPROC]; p++) {
     char *pa = kalloc();
     if(pa == 0)
@@ -48,7 +54,7 @@ void
 procinit(void)
 {
   struct proc *p;
-  
+
   initlock(&pid_lock, "nextpid");
   initlock(&wait_lock, "wait_lock");
   for(p = proc; p < &proc[NPROC]; p++) {
@@ -93,7 +99,7 @@ int
 allocpid()
 {
   int pid;
-  
+
   acquire(&pid_lock);
   pid = nextpid;
   nextpid = nextpid + 1;
@@ -146,6 +152,15 @@ found:
   p->context.ra = (uint64)forkret;
   p->context.sp = p->kstack + PGSIZE;
 
+  memset(&p->context, 0, sizeof(p->context));
+  p->context.ra = (uint64)forkret;
+  p->context.sp = p->kstack + PGSIZE;
+
+	// initialize new variables here
+  p->creation_time = ticks;
+  p->run_time = 0;
+
+
   return p;
 }
 
@@ -169,6 +184,9 @@ freeproc(struct proc *p)
   p->killed = 0;
   p->xstate = 0;
   p->state = UNUSED;
+
+  p->creation_time = ticks;
+  p->run_time = 0;
 }
 
 // Create a user page table for a given process, with no user memory,
@@ -236,7 +254,7 @@ userinit(void)
 
   p = allocproc();
   initproc = p;
-  
+
   // allocate one user page and copy initcode's instructions
   // and data into it.
   uvmfirst(p->pagetable, initcode, sizeof(initcode));
@@ -372,7 +390,7 @@ exit(int status)
 
   // Parent might be sleeping in wait().
   wakeup(p->parent);
-  
+
   acquire(&p->lock);
 
   p->xstate = status;
@@ -428,7 +446,7 @@ wait(uint64 addr)
       release(&wait_lock);
       return -1;
     }
-    
+
     // Wait for a child to exit.
     sleep(p, &wait_lock);  //DOC: wait-sleep
   }
@@ -441,6 +459,73 @@ wait(uint64 addr)
 //  - swtch to start running that process.
 //  - eventually that process transfers control
 //    via swtch back to the scheduler.
+
+
+//part3
+int sched_mode = SCHED_ROUND_ROBIN;  // sets the current scheduler
+struct proc *choose_next_process() {//Returns a pointer to the process that should run next
+  struct proc *p;
+  struct proc *selected = 0;
+
+  // Check global sched_type (0=RR, 1=FCFS, 2=PRIORITY)
+  if(sched_type == 1) {  // First Come First Serve (FCFS) scheduler
+    uint earliest_time = 0xFFFFFFFF; //// Start with a very large number
+
+    for(p = proc; p < &proc[NPROC]; p++) {
+      if (p->state == RUNNABLE) {//consider processes that are ready to run
+        // FCFS: Choose process with earliest creation_time
+        if(p->creation_time < earliest_time) {
+          earliest_time = p->creation_time;// Update earliest time
+          selected = p;  // Mark this process as selected
+        }
+      }
+    }
+
+  } else if(sched_type == 2) {  // PRIORITY scheduler
+    int highest_priority = 1000;  // Lower number = higher priority
+
+    for(p = proc; p < &proc[NPROC]; p++) {
+      if (p->state == RUNNABLE) {
+        // Priority: Choose process with highest priority (lowest number)
+        if(p->priority < highest_priority) {
+          highest_priority = p->priority;
+          selected = p;
+        }
+      }
+    }
+
+  } /*else {  // Default Round Robin (sched_type == 0)
+    for(p = proc; p < &proc[NPROC]; p++) {
+      if (p->state == RUNNABLE) {
+        selected = p;
+        break;
+      }
+    }
+  }*/
+
+  return selected;
+}
+// part3..updates time-related metrics for each process automatically at every clock tick
+void
+update_time()
+{//Go through all processes one by one and lock each process
+// so it’s safe to update its info
+  struct proc* p;
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    //If the process is currently running, increase its run time counter by 1 tick
+    //This tracks how long it has used the CPU
+    if (p->state == RUNNING) {
+      p->run_time++;
+    } else if (p->state == RUNNABLE) {
+      // track waiting time for metrics
+      //If the process is ready to run but not running  it is waiting in the ready queue
+      p->waiting_time++;//Increment its waiting_time by 1 tick
+    }
+    release(&p->lock);
+  }
+}
+
 void
 scheduler(void)
 {
@@ -455,12 +540,13 @@ scheduler(void)
     intr_on();
 
     int found = 0;
-    for(p = proc; p < &proc[NPROC]; p++) {
+
+    p = choose_next_process();
+
+    if(p != 0) {
       acquire(&p->lock);
-      if(p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
+
+      if (p->state == RUNNABLE) {
         p->state = RUNNING;
         c->proc = p;
         swtch(&c->context, &p->context);
@@ -548,7 +634,7 @@ void
 sleep(void *chan, struct spinlock *lk)
 {
   struct proc *p = myproc();
-  
+
   // Must acquire p->lock in order to
   // change p->state and then call sched.
   // Once we hold p->lock, we can be
@@ -627,7 +713,7 @@ int
 killed(struct proc *p)
 {
   int k;
-  
+
   acquire(&p->lock);
   k = p->killed;
   release(&p->lock);
@@ -663,6 +749,7 @@ either_copyin(void *dst, int user_src, uint64 src, uint64 len)
     return 0;
   }
 }
+
 
 // Print a process listing to console.  For debugging.
 // Runs when user types ^P on console.

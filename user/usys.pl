@@ -14,7 +14,7 @@ sub entry {
     print " ecall\n";
     print " ret\n";
 }
-	
+
 entry("fork");
 entry("exit");
 entry("wait");
@@ -36,3 +36,15 @@ entry("getpid");
 entry("sbrk");
 entry("sleep");
 entry("uptime");
+entry("kbdint");
+entry("countsyscall");
+entry("getppid");
+entry("getptable");
+entry("gettime");
+entry("rand");
+entry("shutdown");
+entry("setfcfs");
+entry("setpriority");
+entry("setrr");
+entry("getscheduler");
+entry("getmetrics");
