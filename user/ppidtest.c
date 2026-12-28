@@ -1,4 +1,3 @@
-| 6363
 #include "kernel/types.h"
 #include "kernel/stat.h"
 #include "user/user.h"
@@ -8,7 +7,7 @@ main(int argc, char *argv[])
 {
     int pid, ppid;
     // get current process and parent id145263
-    |
+
     pid = getpid();
     ppid = getppid();
 

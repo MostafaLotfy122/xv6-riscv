@@ -9,6 +9,7 @@ Supports fact ? for help.*/
 int string_to_int(char *str) {
     int result = 0; //store final integer value
     int sign = 1; // track loop
+    int i = 0; // position in the string
 
     // Check for negative sign
     if(str[0] == '-') { //Checks if the first character is '-'.
@@ -19,7 +20,7 @@ int string_to_int(char *str) {
     // Convert each digit
     for(; str[i] != '\0'; i++) { //Loops through each character of the string until the end
         if(str[i] < '0' || str[i] > '9') { //Checks if the character is a digit '0' to '9'
-            return 0; If not → returns 0 as an error
+            return 0; // If not → returns 0 as an error
         }
         result = result * 10 + (str[i] - '0');
     }
@@ -59,8 +60,7 @@ int main(int argc, char *argv[])
     // Check if input was invalid (like non-numeric)
     if(n == 0) {
         // Verify if the original argument was actually "0" or invalid
-        if(arg
-            v[1][0] != '0' || argv[1][1] != '\0') {
+        if(argv[1][0] != '0' || argv[1][1] != '\0') {
             printf("Error: Invalid number '%s'\n", argv[1]);
             exit(1);
         }

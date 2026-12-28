@@ -494,14 +494,17 @@ struct proc *choose_next_process() {//Returns a pointer to the process that shou
       }
     }
 
-  } /*else {  // Default Round Robin (sched_type == 0)
-    for(p = proc; p < &proc[NPROC]; p++) {
+  } else {  // Default Round Robin (sched_type == 0)
+    static int last = 0; // index of the process picked last time
+    for(int i = 1; i <= NPROC; i++) {
+      p = &proc[(last + i) % NPROC];
       if (p->state == RUNNABLE) {
+        last = p - proc;
         selected = p;
         break;
       }
     }
-  }*/
+  }
 
   return selected;
 }
